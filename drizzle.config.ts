@@ -1,0 +1,13 @@
+import { existsSync } from "node:fs";
+import { defineConfig } from "drizzle-kit";
+
+if (existsSync(".env")) process.loadEnvFile(".env");
+
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error("DATABASE_URL is missing. Copy .env.example to .env first.");
+
+export default defineConfig({
+  dialect: "postgresql",
+  schema: "./src/db/schema.ts",
+  dbCredentials: { url },
+});

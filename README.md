@@ -1,0 +1,71 @@
+# Orderino
+
+Wholesale ordering for small food suppliers. Shops order from a private link on their phone, without an account. The supplier sees what to produce and what to pack for each delivery day.
+
+## Set up
+
+Needs Node 24 and Docker (or any PostgreSQL 17).
+
+```sh
+npm ci
+cp .env.example .env
+openssl rand -base64 32        # paste the result as SESSION_SECRET in .env
+docker compose up -d --wait    # Postgres on port 5434
+npm run db:push                # creates the tables
+npm run db:seed                # demo data, prints the order links
+npm run dev
+```
+
+Open http://localhost:3000 and log in with `maria@example.com` / `demo1234`. The seed prints one order link per demo shop.
+
+The seed never deletes or overwrites anything. Run it again on another day to add sample orders for the new "tomorrow".
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run check` | Lint, types, unit tests and production build |
+| `npm test` | Unit tests, no database needed |
+| `npm run test:db` | Tests against the real PostgreSQL in `TEST_DATABASE_URL`. Empties that database, so its name must end in `_test` |
+| `npm run db:push` | Applies `src/db/schema.ts` to the database |
+| `npm run db:seed` | Adds the demo data |
+
+## Pages
+
+| Path | Who | What |
+| --- | --- | --- |
+| `/o/[token]` | Shop | Place, change or cancel the order for the next delivery |
+| `/login` | Supplier | Email and password |
+| `/admin` | Supplier | Production totals and per-client list for one delivery day, with copy and print |
+| `/admin/products` | Supplier | Product catalogue |
+| `/admin/clients` | Supplier | Clients and their order links |
+
+## How ordering works
+
+- All times are Greek time (`Europe/Athens`), whatever the server's time zone.
+- Before the supplier's cutoff an order is for tomorrow, after it for the day after. The server decides the date. If the cutoff passes while a page is open, the order is refused, the page moves to the new date and the typed quantities stay.
+- One order per client and delivery day. Sending again replaces it. Emptying it cancels it, and the supplier sees "Ακύρωσε".
+- "Repeat last order" uses the latest earlier order that has items, without products that are no longer active.
+- Deactivating a product hides it from clients. Orders already sent keep it, until the client sends a change.
+- Products and clients with orders cannot be deleted, only deactivated.
+- An order with status `locked` cannot be changed by the client. Nothing in the app sets it yet.
+
+## Where things are
+
+| Path | Contents |
+| --- | --- |
+| `src/i18n/el.ts` | Every text the user sees |
+| `src/lib` | Pure logic: dates, quantities, totals |
+| `src/server` | Database reads and writes, login, sessions |
+| `src/db` | Schema, connection, seed |
+| `src/app` | Pages and server actions |
+| `tests/unit`, `tests/db` | Tests |
+
+## Before going live
+
+- Serve it over HTTPS. The session cookie is `Secure` in production, and copying to the clipboard needs HTTPS too.
+- Set a new `SESSION_SECRET`, and do not run the seed: its password is public.
+- Suppliers are added directly in the database, there is no sign-up. The same goes for changing the cutoff time.
+- The login attempt limit is kept in memory. With more than one server process it has to move to a shared store.
+- `db:push` suits development. Switch to generated Drizzle migrations before there is real data.

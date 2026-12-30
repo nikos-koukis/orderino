@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+/* One light theme: without this, the dark: styles inside shadcn/ui follow the phone's dark mode */
+@custom-variant dark (&:is(.dark *));
+
+/* The supplier's order pad: white paper, blue ink, yellow highlighter. */
+:root {
+  --paper: #ffffff;
+  --desk: #eef1f8;
+  --ink: #14204a;
+  --ink-soft: #505b80;
+  --rule: #cfd6ea;
+  --pen: #2743c0;
+  --highlighter: #ffe45c;
+  --sent: #0b6b43;
+  --sent-soft: #e2f4ea;
+  --missing: #b42a16;
+  --missing-soft: #fdeae6;
+}
+
+@theme inline {
+  --color-desk: var(--desk);
+  --color-highlighter: var(--highlighter);
+  --color-sent: var(--sent);
+  --color-sent-soft: var(--sent-soft);
+  --color-missing: var(--missing);
+  --color-missing-soft: var(--missing-soft);
+
+  /* Names the shadcn/ui components expect */
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-muted: var(--desk);
+  --color-muted-foreground: var(--ink-soft);
+  --color-accent: var(--desk);
+  --color-accent-foreground: var(--ink);
+  --color-secondary: var(--desk);
+  --color-secondary-foreground: var(--ink);
+  --color-primary: var(--pen);
+  --color-primary-foreground: var(--paper);
+  --color-destructive: var(--missing);
+  --color-border: var(--rule);
+  --color-input: #8d98bd;
+  --color-ring: var(--pen);
+
+  --font-sans: var(--font-sofia);
+  --font-figures: var(--font-sofia-condensed);
+}
+
+@layer base {
+  * {
+    border-color: var(--rule);
+  }
+
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sofia), system-ui, sans-serif;
+    font-size: 1.0625rem;
+    line-height: 1.45;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  /* One marker stroke over the line. It is drawn left to right when the line starts to count. */
+  .marker-stroke {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .marker-stroke::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--highlighter);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 180ms ease-out;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .marker-stroke[data-marked="true"]::before {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@page {
+  margin: 14mm;
+}
