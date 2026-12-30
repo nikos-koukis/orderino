@@ -1,0 +1,33 @@
+#!/bin/bash
+# Compressed PostgreSQL dump into /var/backups/orderino.
+#   scheduled  every night by /etc/cron.d/orderino-backup, keeps the newest 14
+#   predeploy  before every deploy, keeps the newest 5
+#   manual     by hand (orderino-backup manual) and before a restore, keeps the newest 10
+# If BACKUP_REMOTE is set in /etc/orderino/orderino.env, each dump is also copied off the server with rclone.
+set -euo pipefail
+
+KIND="${1:-scheduled}"
+case "$KIND" in
+  scheduled) KEEP=14 ;;
+  predeploy) KEEP=5 ;;
+  manual) KEEP=10 ;;
+  *) echo "usage: orderino-backup [scheduled|predeploy|manual]" >&2; exit 2 ;;
+esac
+
+DIR=/var/backups/orderino
+install -d -m 700 "$DIR"
+file="$DIR/$KIND-$(date +%Y%m%d-%H%M%S).sql.gz"
+
+cd /opt/orderino/deploy
+docker compose exec -T db pg_dump -U orderino -d orderino --no-owner < /dev/null | gzip > "$file.partial"
+mv "$file.partial" "$file"
+
+# Keep the newest $KEEP of this kind.
+ls -1t "$DIR/$KIND"-*.sql.gz | tail -n +"$((KEEP + 1))" | xargs -r rm --
+
+remote=$(grep -E '^BACKUP_REMOTE=' /etc/orderino/orderino.env | cut -d= -f2- || true)
+if [ -n "$remote" ]; then
+  rclone copy "$file" "$remote"
+fi
+
+echo "$(date -Iseconds) backup ok: $file ($(du -h "$file" | cut -f1))"

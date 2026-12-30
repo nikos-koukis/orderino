@@ -1,0 +1,14 @@
+.git
+.next
+.output
+.team
+.DS_Store
+.env*
+node_modules
+next-env.d.ts
+*.tsbuildinfo
+changes
+coverage
+deploy
+docs
+tests

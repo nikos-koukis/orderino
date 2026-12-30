@@ -1,0 +1,78 @@
+# Production stack: the app and its own PostgreSQL. Nothing here has a public port.
+# The Caddy of the sportinghouse project, on the same server, handles HTTPS and forwards to "orderino".
+#
+# On the server this folder is /opt/orderino/deploy and .env is a symlink to /etc/orderino/orderino.env.
+
+# Not "orderino": that is the name of the development database's project, see ../docker-compose.yml
+name: orderino-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-database-url: &database-url postgresql://orderino:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/orderino
+
+services:
+  # The name is an address on the shared "edge" network. It must stay different from the services there (web, admin, caddy).
+  orderino:
+    build:
+      context: ..
+      target: app
+    restart: unless-stopped
+    logging: *logging
+    init: true
+    # A runaway process here must not take memory from the other sites on the server
+    mem_limit: 768m
+    environment:
+      DATABASE_URL: *database-url
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - edge
+      - backend
+
+  # Not a running service. Used by `docker compose run --rm tools npm run <script>`.
+  tools:
+    profiles: [tools]
+    build:
+      context: ..
+      target: tools
+    user: node
+    init: true
+    environment:
+      DATABASE_URL: *database-url
+    networks:
+      - backend
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: orderino
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: orderino
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: during its first start Postgres answers on the socket before it is really ready
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U orderino -d orderino"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - backend
+
+networks:
+  edge:
+    external: true
+    name: sportinghouse_edge
+  backend:
+
+volumes:
+  db-data:

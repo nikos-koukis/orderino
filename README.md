@@ -27,9 +27,12 @@ The seed never deletes or overwrites anything. Run it again on another day to ad
 | `npm run dev` | Development server |
 | `npm run check` | Lint, types, unit tests and production build |
 | `npm test` | Unit tests, no database needed |
-| `npm run test:db` | Tests against the real PostgreSQL in `TEST_DATABASE_URL`. Empties that database, so its name must end in `_test` |
-| `npm run db:push` | Applies `src/db/schema.ts` to the database |
-| `npm run db:seed` | Adds the demo data |
+| `npm run test:db` | Tests against the real PostgreSQL in `TEST_DATABASE_URL`. Rebuilds that database from the migrations, so its name must end in `_test` |
+| `npm run db:push` | Applies `src/db/schema.ts` to the development database |
+| `npm run db:generate` | Writes a migration for the changes in `src/db/schema.ts`. Commit it with them |
+| `npm run db:migrate` | Applies the migrations. For production, deploys run it |
+| `npm run db:seed` | Adds the demo data, for development only |
+| `npm run supplier:create` | Asks for the details of a new supplier and creates the account |
 
 ## Pages
 
@@ -40,6 +43,7 @@ The seed never deletes or overwrites anything. Run it again on another day to ad
 | `/admin` | Supplier | Production totals and per-client list for one delivery day, with copy and print |
 | `/admin/products` | Supplier | Product catalogue |
 | `/admin/clients` | Supplier | Clients and their order links |
+| `/api/health` | Monitoring | 200 when the app and the database answer, otherwise 503 |
 
 ## How ordering works
 
@@ -60,12 +64,14 @@ The seed never deletes or overwrites anything. Run it again on another day to ad
 | `src/server` | Database reads and writes, login, sessions |
 | `src/db` | Schema, connection, seed |
 | `src/app` | Pages and server actions |
+| `drizzle` | Database migrations |
+| `deploy`, `Dockerfile` | Production setup |
 | `tests/unit`, `tests/db` | Tests |
 
-## Before going live
+## Going live
 
-- Serve it over HTTPS. The session cookie is `Secure` in production, and copying to the clipboard needs HTTPS too.
-- Set a new `SESSION_SECRET`, and do not run the seed: its password is public.
-- Suppliers are added directly in the database, there is no sign-up. The same goes for changing the cutoff time.
-- The login attempt limit is kept in memory. With more than one server process it has to move to a shared store.
-- `db:push` suits development. Switch to generated Drizzle migrations before there is real data.
+[docs/DEPLOY.md](docs/DEPLOY.md) has the steps for the VPS. Good to know, wherever it runs:
+
+- It needs HTTPS. The session cookie is `Secure` in production, and copying to the clipboard needs HTTPS too.
+- Run one app process only. The login attempt limit is kept in memory, so with more it has to move to a shared store.
+- The cutoff time and the password of a supplier can only be changed directly in the database for now.

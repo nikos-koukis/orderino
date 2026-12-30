@@ -1,0 +1,38 @@
+#!/bin/bash
+# Restores the database from a backup in /var/backups/orderino. Replaces ALL current data.
+#   orderino-restore                  # lists the backups
+#   orderino-restore <file.sql.gz>    # restores one (a fresh backup of the current data is taken first)
+set -euo pipefail
+
+DIR=/var/backups/orderino
+if [ $# -eq 0 ]; then
+  ls -lht "$DIR"/*.sql.gz
+  exit 0
+fi
+
+file="$1"
+[ -f "$file" ] || file="$DIR/$1"
+[ -f "$file" ] || { echo "No such backup: $1" >&2; exit 1; }
+
+read -r -p "This replaces all current data with $(basename "$file"). Type 'restore' to continue: " answer
+[ "$answer" = "restore" ] || { echo "Cancelled."; exit 1; }
+
+cd /opt/orderino/deploy
+in_db() { docker compose exec -T db "$@"; }
+
+# Into a new database first, so a damaged backup never touches the live one
+in_db dropdb -U orderino --if-exists orderino_restore < /dev/null
+in_db createdb -U orderino orderino_restore < /dev/null
+gunzip -c "$file" | in_db psql -U orderino -d orderino_restore -v ON_ERROR_STOP=1 -q > /dev/null
+
+# Nothing may write between the last backup and the switch. Whatever happens next, the app starts again.
+trap 'docker compose start orderino' EXIT
+docker compose stop orderino
+orderino-backup manual
+in_db dropdb -U orderino --force orderino < /dev/null
+in_db psql -U orderino -d postgres -q -c 'alter database orderino_restore rename to orderino' < /dev/null
+
+# The backup may be older than the running version
+docker compose run --rm tools npm run db:migrate < /dev/null
+
+echo "Restored from $(basename "$file")"

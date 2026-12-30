@@ -11,7 +11,10 @@
     "test": "vitest run --project unit",
     "test:db": "vitest run --project db",
     "db:push": "drizzle-kit push",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/db/seed.ts",
+    "supplier:create": "tsx src/db/create-supplier.ts",
     "check": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {

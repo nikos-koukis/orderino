@@ -1,0 +1,12 @@
+# The block to add to the Caddyfile of the sportinghouse project, with the real domain.
+# Steps in docs/DEPLOY.md.
+
+orders.example.gr {
+	encode zstd gzip
+	reverse_proxy orderino:3000 {
+		# A deploy restarts the app for a moment: requests wait for it instead of failing
+		lb_try_duration 15s
+	}
+	header -Server
+	# No access log on purpose: the order links are the clients' only credential and would end up in it
+}
