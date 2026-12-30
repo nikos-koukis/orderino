@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ActiveSwitch } from "@/components/active-switch";
 import { CopyButton } from "@/components/copy-button";
 import { DeleteButton } from "@/components/delete-button";
@@ -19,6 +20,13 @@ interface ClientRowProps {
 
 export function ClientRow({ client, supplierName, orderLink }: ClientRowProps) {
   const message = el.clients.shareMessage(supplierName, orderLink);
+  const historyButton = (
+    <Button asChild variant="outline" className="relative z-10">
+      <Link href={`/admin/clients/${client.id}`} aria-label={el.history.openClient(client.name)}>
+        {el.history.open}
+      </Link>
+    </Button>
+  );
 
   return (
     <li className="relative py-4 hover:bg-muted">
@@ -77,10 +85,14 @@ export function ClientRow({ client, supplierName, orderLink }: ClientRowProps) {
                 {el.clients.whatsApp}
               </a>
             </Button>
+            {historyButton}
           </div>
         </div>
       ) : (
-        <p className="mt-2 text-muted-foreground">{el.clients.inactiveLink}</p>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="min-w-0 text-muted-foreground">{el.clients.inactiveLink}</p>
+          {historyButton}
+        </div>
       )}
     </li>
   );

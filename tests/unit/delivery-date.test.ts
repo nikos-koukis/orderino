@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   formatDeadline,
+  formatFullDate,
   formatLongDate,
   formatTimestamp,
   getDeliveryDate,
@@ -9,6 +10,7 @@ import {
   getTomorrow,
   isIsoDate,
   isPastCutoff,
+  readIsoDate,
 } from "@/lib/delivery-date";
 
 const CUTOFF = "23:00";
@@ -43,15 +45,22 @@ describe("getDeliveryDate", () => {
 
 describe("isIsoDate", () => {
   it.each(["2026-12-29", "2028-02-29"])("accepts %s", (value) => expect(isIsoDate(value)).toBe(true));
-  it.each(["2026-02-30", "2027-02-29", "2026-13-01", "29/12/2026", "2026-1-1", "", "2026-12-29'; --"])(
+  it.each(["2026-02-30", "2027-02-29", "2026-13-01", "29/12/2026", "2026-1-1", "0000-01-01", "", "2026-12-29'; --"])(
     "rejects %s",
     (value) => expect(isIsoDate(value)).toBe(false),
   );
 });
 
+describe("readIsoDate", () => {
+  it("returns a real day", () => expect(readIsoDate("2026-12-29")).toBe("2026-12-29"));
+  it.each([undefined, "", "2026-02-30", ["2026-12-29", "2026-12-30"]])("ignores %j", (value) =>
+    expect(readIsoDate(value)).toBeNull());
+});
+
 describe("formatting", () => {
   it("adds days across a leap day", () => expect(addDays("2028-02-28", 2)).toBe("2028-03-01"));
   it("writes the long date in Greek", () => expect(formatLongDate("2026-12-31")).toBe("Πέμπτη 31 Δεκεμβρίου"));
+  it("adds the year for the history", () => expect(formatFullDate("2026-12-31")).toBe("Πέμπτη 31 Δεκεμβρίου 2026"));
   it("writes timestamps in Greek local time", () =>
     expect(formatTimestamp(new Date("2026-12-29T20:14:00Z"))).toContain("29/12, 22:14"));
   it("puts the deadline on the evening before the delivery", () =>

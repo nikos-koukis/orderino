@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lt, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db";
 import { clients, orderItems, orders, OrderStatus, products, suppliers } from "@/db/schema";
@@ -56,7 +56,8 @@ export const SaveOrderResult = {
 } as const;
 export type SaveOrderResult = (typeof SaveOrderResult)[keyof typeof SaveOrderResult];
 
-async function findClientByToken(db: Database, token: string) {
+/** The active client behind an order link, or null. */
+export async function findClientByToken(db: Database, token: string) {
   if (!token || token.length > MAX_TOKEN_LENGTH) return null;
   const [client] = await db
     .select({
@@ -175,9 +176,35 @@ export async function saveOrder(db: Database, input: SaveOrderInput, now: Date):
   });
 }
 
+/** The product lines of every order that matches, by order id. Cancelled orders have no lines, so no entry. */
+export async function getLinesByOrder(db: Database, where: SQL | undefined): Promise<Map<string, DeliveryLine[]>> {
+  const rows = await db
+    .select({
+      orderId: orderItems.orderId,
+      productId: products.id,
+      productName: products.name,
+      unitLabel: products.unitLabel,
+      sortOrder: products.sortOrder,
+      quantity: orderItems.quantity,
+    })
+    .from(orders)
+    .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
+    .innerJoin(products, eq(products.id, orderItems.productId))
+    .where(where)
+    .orderBy(asc(products.sortOrder), asc(products.name));
+
+  const linesByOrder = new Map<string, DeliveryLine[]>();
+  for (const { orderId, ...line } of rows) {
+    const lines = linesByOrder.get(orderId);
+    if (lines) lines.push(line);
+    else linesByOrder.set(orderId, [line]);
+  }
+  return linesByOrder;
+}
+
 /** One entry per active client, plus inactive clients that did order for that day. Sorted by client name. */
 export async function getDeliveries(db: Database, supplierId: string, deliveryDate: string): Promise<ClientDelivery[]> {
-  const [clientRows, lineRows] = await Promise.all([
+  const [clientRows, linesByOrder] = await Promise.all([
     db
       .select({
         clientId: clients.id,
@@ -190,28 +217,8 @@ export async function getDeliveries(db: Database, supplierId: string, deliveryDa
       .from(clients)
       .leftJoin(orders, and(eq(orders.clientId, clients.id), eq(orders.deliveryDate, deliveryDate)))
       .where(and(eq(clients.supplierId, supplierId), or(eq(clients.active, true), eq(orders.deliveryDate, deliveryDate)))),
-    db
-      .select({
-        orderId: orderItems.orderId,
-        productId: products.id,
-        productName: products.name,
-        unitLabel: products.unitLabel,
-        sortOrder: products.sortOrder,
-        quantity: orderItems.quantity,
-      })
-      .from(orders)
-      .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
-      .innerJoin(products, eq(products.id, orderItems.productId))
-      .where(and(eq(orders.supplierId, supplierId), eq(orders.deliveryDate, deliveryDate)))
-      .orderBy(asc(products.sortOrder), asc(products.name)),
+    getLinesByOrder(db, and(eq(orders.supplierId, supplierId), eq(orders.deliveryDate, deliveryDate))),
   ]);
-
-  const linesByOrder = new Map<string, DeliveryLine[]>();
-  for (const { orderId, ...line } of lineRows) {
-    const lines = linesByOrder.get(orderId);
-    if (lines) lines.push(line);
-    else linesByOrder.set(orderId, [line]);
-  }
 
   clientRows.sort((left, right) => compareNames(left.clientName, right.clientName));
   return clientRows.map(({ orderId, ...client }) => {

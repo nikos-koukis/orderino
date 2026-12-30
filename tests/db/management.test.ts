@@ -1,8 +1,10 @@
+import { eq, gte } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, type Database } from "@/db";
 import { clients, orderItems, orders, products, suppliers } from "@/db/schema";
 import { seed } from "@/db/seed";
 import { clientSchema, deleteClient, listClients, updateClient } from "@/server/clients";
+import { getClientHistory, getDeliveryDays } from "@/server/order-history";
 import { getDeliveries, saveOrder } from "@/server/orders";
 import { deleteProduct, listProducts, productSchema, updateProduct } from "@/server/products";
 import { createShop, emptyDatabase, type Shop } from "./helpers";
@@ -82,11 +84,31 @@ describe("seed", () => {
     expect(await db.select().from(suppliers)).toHaveLength(1);
     expect(await db.select().from(products)).toHaveLength(4);
     expect(await db.select().from(clients)).toHaveLength(4);
-    expect(await db.select().from(orders)).toHaveLength(7);
+    expect(await db.select().from(orders).where(gte(orders.deliveryDate, "2026-12-29"))).toHaveLength(7);
 
     const [supplier] = await db.select().from(suppliers);
     const deliveries = await getDeliveries(db, supplier!.id, "2026-12-30");
     expect(deliveries.filter(({ state }) => state === "ordered")).toHaveLength(3);
     expect(deliveries.find(({ state }) => state === "missing")?.clientName).toBe("Street Food 24");
+  });
+
+  it("fills two weeks of history, and a later run adds the days in between without changing the old ones", async () => {
+    await emptyDatabase();
+    await seed(db, NOW);
+    const [supplier] = await db.select().from(suppliers);
+    const [client] = await db.select().from(clients).where(eq(clients.name, "Burger House"));
+    const before = await getClientHistory(db, supplier!.id, client!.id, null);
+    expect(before!.rows.length).toBeGreaterThan(8);
+    expect(before!.rows.at(-1)!.deliveryDate >= "2026-12-15").toBe(true);
+    for (const { deliveryDate, updatedAt, lines } of before!.rows) {
+      expect(updatedAt.getTime()).toBeLessThan(Date.parse(deliveryDate));
+      for (const { quantity } of lines) expect(Number.isInteger(quantity)).toBe(true);
+    }
+
+    await seed(db, new Date(NOW.getTime() + 5 * 24 * 60 * 60 * 1000));
+    const after = await getClientHistory(db, supplier!.id, client!.id, null);
+    expect(after!.rows.slice(-before!.rows.length)).toEqual(before!.rows);
+    expect(after!.rows[0]?.deliveryDate).toBe("2027-01-04");
+    expect((await getDeliveryDays(db, supplier!.id, null)).rows).toHaveLength(21);
   });
 });

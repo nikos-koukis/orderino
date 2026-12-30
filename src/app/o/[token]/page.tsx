@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getDb } from "@/db";
@@ -21,7 +22,16 @@ export default async function OrderPage({ params }: PageProps<"/o/[token]">) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col">
       <header className="px-4 pt-5 pb-4">
-        <p className="text-muted-foreground">{el.order.from(clientName, supplierName)}</p>
+        <div className="flex items-start justify-between gap-4">
+          <p className="min-w-0 text-muted-foreground wrap-break-word">{el.order.from(clientName, supplierName)}</p>
+          {/* The negative margin gives the finger 44px without pushing the date down */}
+          <Link
+            href={`/o/${encodeURIComponent(token)}/history`}
+            className="-my-2.5 shrink-0 py-2.5 font-semibold text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+          >
+            {el.history.open}
+          </Link>
+        </div>
         <h1 className="mt-3 font-figures text-5xl leading-[0.95] font-bold text-primary">
           <span className="block text-2xl leading-tight font-semibold text-foreground">{el.order.delivery}</span>{" "}
           {formatLongDate(deliveryDate)}

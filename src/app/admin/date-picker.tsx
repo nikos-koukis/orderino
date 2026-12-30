@@ -45,6 +45,9 @@ export function DatePicker({ date, today, tomorrow }: DatePickerProps) {
         }}
         className={cn("w-44", isPending && "opacity-60")}
       />
+      <Button asChild variant="outline">
+        <Link href="/admin/history">{el.history.open}</Link>
+      </Button>
     </div>
   );
 }

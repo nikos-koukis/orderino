@@ -10,6 +10,8 @@ import { clients, orderItems, orders, products, suppliers } from "./schema";
 
 const DEMO_SUPPLIER = { name: "Μπιφτέκια Μαρία", email: DEMO_LOGIN.email, cutoffTime: "23:00" };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 const DEMO_PRODUCTS = [
   { name: "Μπιφτέκι Μοσχαρίσιο 150γρ", unitLabel: "τεμ.", defaultPrice: 1.2, sortOrder: 1 },
   { name: "Μπιφτέκι Κοτόπουλο", unitLabel: "τεμ.", defaultPrice: 1, sortOrder: 2 },
@@ -28,7 +30,7 @@ interface DemoClient {
   phone: string;
   /** Null shows up on the dashboard as "has not ordered". */
   tomorrow: DemoOrder | null;
-  /** An earlier order, so "repeat last order" has something to repeat. */
+  /** Today's order, so "repeat last order" has something to repeat. The older ones are variations of it. */
   earlier: DemoOrder;
 }
 
@@ -59,6 +61,41 @@ const DEMO_CLIENTS: DemoClient[] = [
   },
 ];
 
+/** How far back the sample history goes. */
+const HISTORY_DAYS = 14;
+
+/** Pieces change by whole ones, weights (2.5) by half a kilo. Never drops an ordered product to zero. */
+function varyQuantity(quantity: number, percent: number): number {
+  const step = Number.isInteger(quantity) ? 1 : 0.5;
+  return quantity === 0 ? 0 : Math.max(step, Math.round((quantity * percent) / 100 / step) * step);
+}
+
+/**
+ * The client's sample orders from `HISTORY_DAYS` ago up to tomorrow. The same date always gets the same order,
+ * whatever day the seed runs, and every client skips some days.
+ */
+function getSampleOrders(client: DemoClient, clientIndex: number, tomorrow: string): (DemoOrder & { deliveryDate: string })[] {
+  const samples = [{ ...client.earlier, deliveryDate: addDays(tomorrow, -1) }];
+  if (client.tomorrow) samples.push({ ...client.tomorrow, deliveryDate: tomorrow });
+  for (let daysAgo = 1; daysAgo <= HISTORY_DAYS; daysAgo += 1) {
+    const deliveryDate = addDays(tomorrow, -1 - daysAgo);
+    const dayNumber = Date.parse(deliveryDate) / DAY_MS + clientIndex;
+    if (dayNumber % 4 === 0) continue;
+    const percent = 80 + (dayNumber % 5) * 10;
+    samples.push({
+      deliveryDate,
+      notes: client.earlier.notes,
+      quantities: client.earlier.quantities.map((quantity) => varyQuantity(quantity, percent)),
+    });
+  }
+  return samples;
+}
+
+/** The evening before the delivery, or now when that is still to come. */
+function getSentAt(deliveryDate: string, now: Date): Date {
+  return new Date(Math.min(now.getTime(), Date.parse(`${addDays(deliveryDate, -1)}T18:30:00Z`)));
+}
+
 /** Returns the demo supplier's id, creating the supplier, products and clients on the first run only. */
 async function ensureDemoSupplier(db: Database): Promise<string> {
   const [existing] = await db
@@ -85,7 +122,7 @@ async function ensureDemoSupplier(db: Database): Promise<string> {
 
 /**
  * Adds the demo data. Never deletes or overwrites: run it again on another day and it only adds
- * the sample orders for the new "tomorrow".
+ * the sample orders that are missing up to the new "tomorrow".
  * @returns The demo clients with their magic tokens.
  */
 export async function seed(db: Database, now: Date): Promise<{ name: string; magicToken: string }[]> {
@@ -98,32 +135,39 @@ export async function seed(db: Database, now: Date): Promise<{ name: string; mag
   const clientsByName = new Map(clientRows.map((client) => [client.name, client]));
   const tomorrow = getTomorrow(now);
 
+  const samples = DEMO_CLIENTS.flatMap((demo, index) => {
+    const clientId = clientsByName.get(demo.name)?.id;
+    if (!clientId) return []; // Renamed or deleted since the first run
+    return getSampleOrders(demo, index, tomorrow).map((sample) => ({ ...sample, clientId }));
+  });
+  // Two statements in total: the demo site is seeded over a slow connection
   await db.transaction(async (tx) => {
-    for (const demo of DEMO_CLIENTS) {
-      const clientId = clientsByName.get(demo.name)?.id;
-      if (!clientId) continue; // Renamed or deleted since the first run
+    if (samples.length === 0) return;
+    const created = await tx
+      .insert(orders)
+      .values(
+        samples.map(({ clientId, deliveryDate, notes }) => ({
+          supplierId,
+          clientId,
+          deliveryDate,
+          notes,
+          updatedAt: getSentAt(deliveryDate, now),
+        })),
+      )
+      .onConflictDoNothing() // This client already has an order for that day
+      .returning({ id: orders.id, clientId: orders.clientId, deliveryDate: orders.deliveryDate });
 
-      const samples = [
-        { deliveryDate: addDays(tomorrow, -1), order: demo.earlier },
-        { deliveryDate: tomorrow, order: demo.tomorrow },
-      ];
-      for (const { deliveryDate, order } of samples) {
-        if (!order) continue;
-        const [created] = await tx
-          .insert(orders)
-          .values({ supplierId, clientId, deliveryDate, notes: order.notes, updatedAt: now })
-          .onConflictDoNothing()
-          .returning({ id: orders.id });
-        if (!created) continue; // This client already has an order for that day
-
-        const items = DEMO_PRODUCTS.flatMap((product, index) => {
-          const productId = productIds.get(product.name);
-          const quantity = order.quantities[index] ?? 0;
-          return productId && quantity > 0 ? [{ orderId: created.id, productId, quantity }] : [];
-        });
-        if (items.length > 0) await tx.insert(orderItems).values(items);
-      }
-    }
+    const orderIds = new Map(created.map((order) => [`${order.clientId} ${order.deliveryDate}`, order.id]));
+    const items = samples.flatMap(({ clientId, deliveryDate, quantities }) => {
+      const orderId = orderIds.get(`${clientId} ${deliveryDate}`);
+      if (!orderId) return [];
+      return DEMO_PRODUCTS.flatMap((product, index) => {
+        const productId = productIds.get(product.name);
+        const quantity = quantities[index] ?? 0;
+        return productId && quantity > 0 ? [{ orderId, productId, quantity }] : [];
+      });
+    });
+    if (items.length > 0) await tx.insert(orderItems).values(items);
   });
 
   return clientRows.map(({ name, magicToken }) => ({ name, magicToken }));

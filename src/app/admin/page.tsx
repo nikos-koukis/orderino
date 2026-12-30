@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getDb } from "@/db";
 import { el } from "@/i18n/el";
-import { formatDeadline, formatLongDate, getDeliveryDate, getToday, getTomorrow, isIsoDate } from "@/lib/delivery-date";
+import { formatDeadline, formatLongDate, getDeliveryDate, getToday, getTomorrow, readIsoDate } from "@/lib/delivery-date";
 import { toDeliveryText, toProductionText } from "@/lib/order-summary";
 import { requireSupplier } from "@/server/auth";
 import { getDeliveries } from "@/server/orders";
@@ -19,7 +19,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
   const [supplier, query] = await Promise.all([requireSupplier(), searchParams]);
   const now = new Date();
   const tomorrow = getTomorrow(now);
-  const date = typeof query.date === "string" && isIsoDate(query.date) ? query.date : tomorrow;
+  const date = readIsoDate(query.date) ?? tomorrow;
   const deliveries = await getDeliveries(getDb(), supplier.id, date);
   // Clients can only order for the current delivery date or later, so anything earlier is final
   const isClosed = date < getDeliveryDate(now, supplier.cutoffTime);

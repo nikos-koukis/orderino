@@ -1,7 +1,8 @@
 /** Every date in the app is a delivery day in Greece, wherever the server runs. */
 const TIME_ZONE = "Europe/Athens";
 const LOCALE = "el-GR";
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+// Postgres has no year 0000
+const ISO_DATE = /^(?!0000)\d{4}-\d{2}-\d{2}$/;
 
 const clockFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: TIME_ZONE,
@@ -19,6 +20,13 @@ const longDateFormat = new Intl.DateTimeFormat(LOCALE, {
   weekday: "long",
   day: "numeric",
   month: "long",
+});
+const fullDateFormat = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: "UTC",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
 });
 const shortDateFormat = new Intl.DateTimeFormat(LOCALE, {
   timeZone: "UTC",
@@ -59,6 +67,11 @@ export function isIsoDate(value: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
 }
 
+/** A date from the page address, or null when it is missing or not a real day. */
+export function readIsoDate(value: string | string[] | undefined): string | null {
+  return typeof value === "string" && isIsoDate(value) ? value : null;
+}
+
 export function getToday(now: Date): string {
   return toLocalClock(now).date;
 }
@@ -83,6 +96,11 @@ export function getDeliveryDate(now: Date, cutoffTime: string): string {
 /** Example: "Πέμπτη 31 Δεκεμβρίου" */
 export function formatLongDate(date: string): string {
   return longDateFormat.format(toUtcMidnight(date)).replace(",", "");
+}
+
+/** Example: "Πέμπτη 31 Δεκεμβρίου 2026" */
+export function formatFullDate(date: string): string {
+  return fullDateFormat.format(toUtcMidnight(date)).replace(",", "");
 }
 
 /** Example: "Πέμ 31/12" */
