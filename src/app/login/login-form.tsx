@@ -9,7 +9,7 @@ import type { DemoLogin } from "@/lib/demo-login";
 import { submitLogin, type LoginState } from "./actions";
 
 interface LoginFormProps {
-  /** Shown and filled in on a demo site, null everywhere else. */
+  /** Already filled in on a demo site, null everywhere else. */
   demo: DemoLogin | null;
 }
 
@@ -19,17 +19,6 @@ export function LoginForm({ demo }: LoginFormProps) {
 
   return (
     <form action={formAction} className="grid gap-5">
-      {demo && (
-        <div className="grid gap-2 rounded-md border border-border px-4 py-3">
-          <p className="font-semibold">{el.login.demoHint}</p>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3">
-            <dt>{el.login.email}</dt>
-            <dd className="font-semibold break-all">{demo.email}</dd>
-            <dt>{el.login.password}</dt>
-            <dd className="font-semibold break-all">{demo.password}</dd>
-          </dl>
-        </div>
-      )}
       <div className="grid gap-2">
         <Label htmlFor="email">{el.login.email}</Label>
         <Input

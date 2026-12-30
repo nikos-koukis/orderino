@@ -5,7 +5,7 @@
 
 - [x] MVP: ordering page, login, dashboard, products, clients, seed
 - [x] Production setup for the VPS: Docker, migrations, supplier command, backups
-- [x] Demo site: login shown on the login page with `DEMO_LOGIN=true`
+- [x] Demo site: login filled in on the login page with `DEMO_LOGIN=true`
 - [ ] First VPS deploy, when real shops use it. Needs a domain
 - [ ] Settings page, so the supplier can change the cutoff time and the password
 - [ ] New link for a client whose link leaked (today: deactivate the client)

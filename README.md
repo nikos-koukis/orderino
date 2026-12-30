@@ -72,7 +72,7 @@ The seed never deletes or overwrites anything. Run it again on another day to ad
 
 A public demo without real data, for example on Vercel with a Neon database:
 
-- Set `DEMO_LOGIN=true` before the build. The login page then shows the demo login, already filled in.
+- Set `DEMO_LOGIN=true` before the build. The login page then has the demo login filled in.
 - Run `npm run db:seed` with `DATABASE_URL` set to the demo database. Run it again to add sample orders for the new "tomorrow".
 - Anyone who opens the site can log in and change everything, so keep real shops, phones and orders out of it.
 

@@ -72,7 +72,6 @@ export const el = {
     submitting: "Σύνδεση…",
     wrongCredentials: "Λάθος email ή κωδικός.",
     tooManyAttempts: "Πολλές προσπάθειες. Δοκιμάστε ξανά σε 15 λεπτά.",
-    demoHint: "Δοκιμαστική έκδοση. Τα στοιχεία είναι ήδη συμπληρωμένα, πατήστε «Σύνδεση».",
   },
   admin: {
     navLabel: "Κύριο μενού",

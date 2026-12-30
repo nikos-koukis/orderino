@@ -5,7 +5,7 @@ type: feat
 
 # Demo login on the login page
 
-With `DEMO_LOGIN=true` during the build, `/login` shows the demo supplier's email and password and fills them in, so a visitor only presses the button. For a public demo without real data.
+With `DEMO_LOGIN=true` during the build, `/login` has the demo supplier's email and password filled in, so a visitor only presses the button. For a public demo without real data.
 
 The login comes from `src/lib/demo-login.ts`, which the seed uses too.
 
