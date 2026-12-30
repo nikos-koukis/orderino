@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   poweredByHeader: false,
   headers: async () => [{ source: "/:path*", headers: securityHeaders }],
+  // The site has no home page of its own; the proxy sends logged-out visitors on to /login
+  redirects: async () => [{ source: "/", destination: "/admin", permanent: false }],
   turbopack: {
     rules: {
       "*.css": {
