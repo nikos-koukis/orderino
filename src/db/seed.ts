@@ -2,13 +2,13 @@ import { existsSync } from "node:fs";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { addDays, getTomorrow } from "@/lib/delivery-date";
+import { DEMO_LOGIN } from "@/lib/demo-login";
 import { createMagicToken } from "@/server/clients";
 import { PASSWORD_HASH_ROUNDS } from "@/server/password";
 import { closeDb, getDb, type Database } from ".";
 import { clients, orderItems, orders, products, suppliers } from "./schema";
 
-const DEMO_SUPPLIER = { name: "Μπιφτέκια Μαρία", email: "maria@example.com", cutoffTime: "23:00" };
-const DEMO_PASSWORD = "demo1234";
+const DEMO_SUPPLIER = { name: "Μπιφτέκια Μαρία", email: DEMO_LOGIN.email, cutoffTime: "23:00" };
 
 const DEMO_PRODUCTS = [
   { name: "Μπιφτέκι Μοσχαρίσιο 150γρ", unitLabel: "τεμ.", defaultPrice: 1.2, sortOrder: 1 },
@@ -67,7 +67,7 @@ async function ensureDemoSupplier(db: Database): Promise<string> {
     .where(eq(suppliers.email, DEMO_SUPPLIER.email));
   if (existing) return existing.id;
 
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, PASSWORD_HASH_ROUNDS);
+  const passwordHash = await bcrypt.hash(DEMO_LOGIN.password, PASSWORD_HASH_ROUNDS);
   return db.transaction(async (tx) => {
     const [supplier] = await tx
       .insert(suppliers)
@@ -132,7 +132,7 @@ export async function seed(db: Database, now: Date): Promise<{ name: string; mag
 async function main(): Promise<void> {
   if (existsSync(".env")) process.loadEnvFile(".env");
   const demoClients = await seed(getDb(), new Date());
-  console.log(`Demo data is ready. Log in at /login as ${DEMO_SUPPLIER.email} / ${DEMO_PASSWORD}\n\nOrder links:`);
+  console.log(`Demo data is ready. Log in at /login as ${DEMO_LOGIN.email} / ${DEMO_LOGIN.password}\n\nOrder links:`);
   for (const { name, magicToken } of demoClients) console.log(`  ${name}: http://localhost:3000/o/${magicToken}`);
 }
 

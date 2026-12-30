@@ -31,7 +31,7 @@ The seed never deletes or overwrites anything. Run it again on another day to ad
 | `npm run db:push` | Applies `src/db/schema.ts` to the development database |
 | `npm run db:generate` | Writes a migration for the changes in `src/db/schema.ts`. Commit it with them |
 | `npm run db:migrate` | Applies the migrations. For production, deploys run it |
-| `npm run db:seed` | Adds the demo data, for development only |
+| `npm run db:seed` | Adds the demo data, for development and the demo site only |
 | `npm run supplier:create` | Asks for the details of a new supplier and creates the account |
 
 ## Pages
@@ -67,6 +67,16 @@ The seed never deletes or overwrites anything. Run it again on another day to ad
 | `drizzle` | Database migrations |
 | `deploy`, `Dockerfile` | Production setup |
 | `tests/unit`, `tests/db` | Tests |
+
+## Demo site
+
+A public demo without real data, for example on Vercel with a Neon database:
+
+- Set `DEMO_LOGIN=true` before the build. The login page then shows the demo login, already filled in.
+- Run `npm run db:seed` with `DATABASE_URL` set to the demo database. Run it again to add sample orders for the new "tomorrow".
+- Anyone who opens the site can log in and change everything, so keep real shops, phones and orders out of it.
+
+Before real use, start with an empty database, leave `DEMO_LOGIN` out and create the account with `npm run supplier:create`.
 
 ## Going live
 

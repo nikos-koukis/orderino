@@ -1,11 +1,12 @@
 # TODO
 
-**Status:** MVP built and checked. Ready to deploy, see `docs/DEPLOY.md`.
+**Status:** MVP built and checked. Demo at https://orderino.vercel.app. The VPS setup is ready, see `docs/DEPLOY.md`.
 **Resume here:** pick the next item below.
 
 - [x] MVP: ordering page, login, dashboard, products, clients, seed
 - [x] Production setup for the VPS: Docker, migrations, supplier command, backups
-- [ ] First deploy. Needs a domain
+- [x] Demo site: login shown on the login page with `DEMO_LOGIN=true`
+- [ ] First VPS deploy, when real shops use it. Needs a domain
 - [ ] Settings page, so the supplier can change the cutoff time and the password
 - [ ] New link for a client whose link leaked (today: deactivate the client)
 - [x] Generated Drizzle migrations before the first real data

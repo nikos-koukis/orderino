@@ -56,7 +56,7 @@ cd /opt/orderino/deploy
 docker compose run --rm tools npm run supplier:create
 ```
 
-Do not run `db:seed` here. Its password is public.
+Do not run `db:seed` or set `DEMO_LOGIN` here. The demo password is public.
 
 ### 5. Open it to the internet
 
